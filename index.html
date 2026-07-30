@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clip · Comparador de Arquitectura de Datos — Tableau + Salesforce (Zero-Copy) vs Sigma</title>
+<style>
+  :root{
+    /* --- Marca Clip --- */
+    --clip:      #FA4616;   /* naranja de firma */
+    --clip-2:    #FF7A3D;   /* naranja claro (gradientes) */
+    --clip-soft: #FFF1EA;   /* naranja tinte */
+    --clip-ring: #FFD9C7;
+
+    --ink:   #14171C;       /* tinta / superficies oscuras */
+    --ink-2: #222A33;
+    --slate: #5A6472;       /* texto secundario */
+    --slate-2:#8A93A1;
+    --line:  #E8EAEF;
+    --paper: #F4F5F7;       /* fondo */
+    --card:  #FFFFFF;
+
+    --data:  #1F8FD6;       /* azul dato (Tableau) — secundario */
+    --good:  #17B26A;
+    --good-bg:#EAF8F1;
+    --warn:  #F5A524;
+    --warn-bg:#FFF7E8;
+    --bad:   #E5484D;
+
+    --r-lg: 20px; --r-md: 14px; --r-sm: 9px;
+    --shadow: 0 10px 30px -12px rgba(20,23,28,.20);
+    --shadow-sm: 0 2px 8px -2px rgba(20,23,28,.10);
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--font);
+    background:
+      radial-gradient(1200px 500px at 85% -8%, rgba(250,70,22,.06), transparent 60%),
+      var(--paper);
+    color:var(--ink);
+    line-height:1.55;
+    padding:24px 20px 60px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto}
+  b{font-weight:700}
+  small{font-size:12px}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:relative;overflow:hidden;
+    background:linear-gradient(140deg,var(--ink) 0%, #1B2129 60%, #241a17 100%);
+    border-radius:var(--r-lg);
+    padding:30px 34px;
+    color:#fff;
+    box-shadow:var(--shadow);
+  }
+  .hero::after{ /* glow de marca */
+    content:"";position:absolute;right:-120px;top:-120px;width:360px;height:360px;
+    background:radial-gradient(circle,rgba(250,70,22,.55),transparent 62%);
+    filter:blur(6px);pointer-events:none;
+  }
+  .hero-top{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;gap:14px}
+  .wordmark{
+    font-weight:800;font-size:30px;letter-spacing:-1.4px;color:#fff;
+    display:inline-flex;align-items:center;line-height:1;
+  }
+  .wordmark .dot{color:var(--clip)}
+  .brand-tag{
+    font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+    color:#B9C0CC;border-left:2px solid var(--clip);padding-left:12px;
+  }
+  .pill{
+    background:var(--clip);color:#fff;font-size:12px;font-weight:700;
+    padding:7px 15px;border-radius:999px;letter-spacing:.03em;
+    display:inline-flex;align-items:center;gap:7px;box-shadow:0 6px 16px -6px rgba(250,70,22,.7)
+  }
+  .pill .live{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 0 0 rgba(255,255,255,.7);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.6)}70%{box-shadow:0 0 0 7px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+  .hero h1{font-size:25px;font-weight:800;letter-spacing:-.4px;margin:22px 0 8px;max-width:820px;position:relative;z-index:1}
+  .hero p{color:#C4CBD6;font-size:14.5px;max-width:760px;position:relative;z-index:1}
+  .hero p b{color:#fff}
+
+  /* ---------- TABS ---------- */
+  .tabs{display:flex;gap:6px;margin:22px 0 22px;flex-wrap:wrap}
+  .tab{
+    background:var(--card);border:1px solid var(--line);
+    padding:11px 18px;font-size:14px;font-weight:600;color:var(--slate);
+    cursor:pointer;border-radius:999px;transition:all .18s ease;font-family:inherit;
+    display:inline-flex;align-items:center;gap:9px
+  }
+  .tab .idx{font-size:12px;font-weight:800;color:var(--slate-2)}
+  .tab:hover{color:var(--ink);border-color:var(--clip-ring);background:var(--clip-soft)}
+  .tab.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .tab.active .idx{color:var(--clip)}
+  .tab:focus-visible{outline:3px solid var(--clip-ring);outline-offset:2px}
+
+  .panel{display:none;animation:fade .35s ease}
+  .panel.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:920px){.grid-2{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:26px;box-shadow:var(--shadow-sm)}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
+  .card-title{font-size:17px;font-weight:800;letter-spacing:-.2px;color:var(--ink)}
+  .card-sub{font-size:12.5px;color:var(--slate);margin-bottom:22px}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--clip);margin-bottom:10px}
+
+  /* ---------- SLIDERS ---------- */
+  .control{background:var(--paper);border:1px solid var(--line);padding:15px 16px;border-radius:var(--r-md);margin-bottom:15px}
+  .control-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+  .control-label{font-weight:700;font-size:13.5px;color:var(--ink)}
+  .control-val{font-weight:800;font-size:13px;color:var(--clip);background:#fff;padding:3px 11px;border-radius:7px;border:1px solid var(--clip-ring);font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+  .control-desc{font-size:12px;color:var(--slate);margin-bottom:12px}
+  input[type=range]{width:100%;height:6px;border-radius:6px;background:var(--line);outline:none;-webkit-appearance:none;appearance:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;transition:transform .1s, background .15s}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.18);background:var(--clip)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid #fff;cursor:pointer}
+  input[type=range]:focus-visible{outline:3px solid var(--clip-ring);outline-offset:4px;border-radius:6px}
+  .btn-reset{background:#fff;color:var(--ink);border:1px solid var(--line);padding:7px 13px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:all .15s}
+  .btn-reset:hover{border-color:var(--clip);color:var(--clip)}
+
+  /* ---------- SCORE ---------- */
+  .scores{display:flex;flex-direction:column;gap:16px}
+  .score{padding:18px;border-radius:var(--r-md);border:2px solid var(--line);background:var(--paper);transition:all .3s}
+  .score.tab-t{background:linear-gradient(135deg,#fff, #fff)}
+  .score.win{border-color:var(--clip);background:linear-gradient(135deg,#fff,var(--clip-soft));box-shadow:0 12px 26px -14px rgba(250,70,22,.5)}
+  .score-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .score-name{font-size:15px;font-weight:800;color:var(--ink);display:flex;align-items:center;gap:9px}
+  .tagwin{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--clip);padding:3px 9px;border-radius:999px;opacity:0;transition:opacity .3s}
+  .score.win .tagwin{opacity:1}
+  .score-num{font-size:40px;font-weight:800;line-height:1;letter-spacing:-1px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .score.sig .score-num{color:var(--slate)}
+  .track{width:100%;height:10px;background:rgba(20,23,28,.07);border-radius:999px;overflow:hidden;margin-bottom:13px}
+  .bar{height:100%;border-radius:999px;transition:width .5s cubic-bezier(.22,1,.36,1)}
+  .tab-t .bar{background:linear-gradient(90deg,var(--clip-2),var(--clip))}
+  .sig .bar{background:var(--slate-2)}
+  .brk{display:grid;grid-template-columns:1fr 1fr;gap:7px 16px;font-size:12px;color:var(--slate);border-top:1px solid var(--line);padding-top:11px}
+  .brk div{display:flex;justify-content:space-between;gap:8px}
+  .brk b{color:var(--ink);font-variant-numeric:tabular-nums}
+
+  .verdict{background:var(--ink);color:#fff;padding:18px 20px;border-radius:var(--r-md);margin-top:16px}
+  .verdict-t{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--clip-2);margin-bottom:6px}
+  .verdict-x{font-size:13.5px;color:#D7DCE4}
+
+  /* ---------- TCO ---------- */
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{background:var(--ink);color:#fff;text-align:left;padding:13px 15px;font-weight:600;font-size:13px}
+  th:first-child{border-top-left-radius:10px}
+  th:last-child{border-top-right-radius:10px}
+  td{padding:14px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:hover td{background:#FbFbFc}
+  .cell-good{background:var(--good-bg);border-left:3px solid var(--good);font-weight:600}
+  .cell-warn{background:var(--warn-bg);border-left:3px solid var(--warn)}
+  .cell-good small,.cell-warn small{font-weight:400;color:var(--slate)}
+  .ico{font-weight:800;margin-right:6px}
+  .ico.ok{color:var(--good)} .ico.no{color:var(--bad)} .ico.mid{color:var(--warn)}
+  .save-box{background:linear-gradient(135deg,var(--ink),#20272F);color:#fff;border-radius:var(--r-md);padding:20px 22px;margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+  .save-box .lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--clip-2)}
+  .save-box .sub{font-size:12.5px;color:#B9C0CC;margin-top:3px}
+  .save-val{font-size:30px;font-weight:800;color:#fff;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .save-val .yr{font-size:14px;font-weight:600;color:#B9C0CC}
+  .save-3y{font-size:12.5px;color:var(--slate);margin-top:10px;text-align:right}
+  .save-3y b{color:var(--clip)}
+
+  /* ---------- MATRIX ---------- */
+  .matrix td b{color:var(--ink)}
+  .dim{font-weight:800;color:var(--ink)}
+  .dim small{display:block;font-weight:500;color:var(--slate-2);margin-top:3px}
+
+  /* ---------- ZERO-COPY NARRATIVE ---------- */
+  .zc-lead{font-size:15px;color:var(--slate);max-width:820px;margin-bottom:22px}
+  .zc-lead b{color:var(--ink)}
+  .diagram{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:6px 0 8px}
+  @media(max-width:920px){.diagram{grid-template-columns:1fr}}
+  .diag-card{border:1px solid var(--line);border-radius:var(--r-md);padding:20px;background:var(--card)}
+  .diag-card.bad-border{border-color:#F5C6C7;background:linear-gradient(180deg,#fff,#FEF6F6)}
+  .diag-card.good-border{border-color:#BFE9D3;background:linear-gradient(180deg,#fff,#F3FBF6)}
+  .diag-title{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+  .diag-title.bad{color:var(--bad)} .diag-title.good{color:var(--good)}
+  .diag-note{font-size:12px;color:var(--slate);margin-bottom:14px}
+  .cost-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .ctag{font-size:11.5px;font-weight:700;padding:5px 11px;border-radius:999px}
+  .ctag.red{background:#FDECEC;color:#C4363B} .ctag.grn{background:var(--good-bg);color:#0E7A4B}
+  .zc-steps{list-style:none;margin:14px 0 2px;padding:0;display:flex;flex-direction:column;gap:8px}
+  .zc-steps li{font-size:12.3px;color:var(--slate);padding-left:2px;line-height:1.45}
+  .zc-steps li b{color:#0E7A4B}
+  .zc-steps.zc-red li b{color:#C4363B}
+  .legend{margin-top:12px;background:var(--good-bg);border:1px solid #BFE9D3;border-left:3px solid var(--good);border-radius:9px;padding:11px 13px;font-size:12.3px;color:#0E5C3A;line-height:1.45}
+  .legend b{color:#0B4F32}
+  .legend.warn{background:#FEF6F6;border:1px solid #F5C6C7;border-left:3px solid #E5484D;color:#8A2F33}
+  .legend.warn b{color:#7A2529}
+
+  .points{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+  @media(max-width:720px){.points{grid-template-columns:1fr}}
+  .point{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--clip);border-radius:var(--r-sm);padding:15px 16px}
+  .point h4{font-size:13.5px;font-weight:800;color:var(--ink);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .point p{font-size:12.5px;color:var(--slate)}
+  .kbadge{display:inline-block;font-size:10px;font-weight:800;color:#fff;background:var(--clip);border-radius:6px;width:22px;height:22px;line-height:22px;text-align:center;flex:none}
+
+  .note{font-size:12px;color:var(--slate-2);margin-top:16px;font-style:italic}
+  .footer{margin-top:34px;text-align:center;color:var(--slate-2);font-size:12.5px;padding-top:22px;border-top:1px solid var(--line)}
+  .footer b{color:var(--slate)}
+
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-top">
+      <div class="brand">
+        <span class="wordmark">clip<span class="dot">.</span></span>
+        <span class="brand-tag">Datos &amp; Infraestructura</span>
+      </div>
+      <span class="pill"><span class="live"></span> Zero-Copy Architecture</span>
+    </div>
+    <h1>Comparador de Arquitectura de Datos: Salesforce + Tableau (Data Cloud) frente a Sigma Computing</h1>
+    <p>Herramienta consultiva interna para modelar la decisión de la capa de BI sobre <b>Databricks</b>. Pondera requisitos, estima el costo total de propiedad y compara arquitecturas para un entorno <b>Fintech de escala transaccional</b>. Ajusta los supuestos: todo se recalcula en vivo.</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs" role="tablist">
+    <button class="tab active" role="tab" onclick="go('t-sim',this)"><span class="idx">01</span> Simulador de requisitos</button>
+    <button class="tab" role="tab" onclick="go('t-tco',this)"><span class="idx">02</span> Storage &amp; TCO</button>
+    <button class="tab" role="tab" onclick="go('t-mtx',this)"><span class="idx">03</span> Matriz arquitectónica</button>
+    <button class="tab" role="tab" onclick="go('t-zc',this)"><span class="idx">04</span> Arquitectura Zero-Copy</button>
+  </div>
+
+  <!-- ===================== TAB 1: SIMULADOR ===================== -->
+  <section id="t-sim" class="panel active">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div><div class="eyebrow">Panel de control</div><div class="card-title">Ponderación de requisitos de Clip</div></div>
+          <button class="btn-reset" onclick="resetSliders()">Restaurar</button>
+        </div>
+        <div class="card-sub">Ajusta la importancia de cada criterio según las prioridades del equipo. Los pesos se normalizan a 100%.</div>
+
+        <div class="control">
+          <div class="control-head"><span class="control-label">Zero-Copy &amp; integración con Databricks</span><span class="control-val" id="v-zc">30%</span></div>
+          <div class="control-desc">Sin silos ni duplicidad de storage y gobernanza centralizada en Unity Catalog.</div>
+          <input type="range" id="s-zc" min="0" max="100" value="30" oninput="scores()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Datos en tiempo real (latencia)</span><span class="control-val" id="v-rt">25%</span></div>
+          <div class="control-desc">¿Qué tanto importa ver el dato al instante vs. tolerar minutos u horas de retraso? Clave para fraude, saldos y operación en vivo. Sube este peso si Clip necesita tiempo real.</div>
+          <input type="range" id="s-rt" min="0" max="100" value="25" oninput="scores()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Visualización &amp; dashboards ejecutivos</span><span class="control-val" id="v-viz">20%</span></div>
+          <div class="control-desc">Tableros directivos, reportes regulatorios, riesgo y fraude en pagos, análisis geográfico de adquirencia.</div>
+          <input type="range" id="s-viz" min="0" max="100" value="20" oninput="scores()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Integración nativa con Salesforce &amp; Agentforce</span><span class="control-val" id="v-crm">15%</span></div>
+          <div class="control-desc">Activar alertas, flujos y acciones operativas dentro del CRM sin salir de la plataforma analítica.</div>
+          <input type="range" id="s-crm" min="0" max="100" value="15" oninput="scores()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Interfaz hoja de cálculo para analistas</span><span class="control-val" id="v-xls">10%</span></div>
+          <div class="control-desc">Familiaridad estilo Excel para exploración tabular ad-hoc por usuarios de negocio no técnicos.</div>
+          <input type="range" id="s-xls" min="0" max="100" value="10" oninput="scores()">
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Resultado en vivo</div>
+        <div class="card-title">Puntuación ponderada de idoneidad</div>
+        <div class="card-sub">Índice comparativo sobre una escala de 100 puntos.</div>
+        <div class="scores">
+          <div class="score tab-t win" id="c-t">
+            <div class="score-head">
+              <div class="score-name">Salesforce + Tableau <span class="tagwin">Recomendado</span></div>
+              <div class="score-num" id="n-t">0.0</div>
+            </div>
+            <div class="track"><div class="bar" id="b-t" style="width:0%"></div></div>
+            <div class="brk">
+              <div><span>Zero-Copy:</span><b id="pt-t-zc">0</b></div>
+              <div><span>Tiempo real:</span><b id="pt-t-rt">0</b></div>
+              <div><span>Visualización:</span><b id="pt-t-viz">0</b></div>
+              <div><span>CRM / IA:</span><b id="pt-t-crm">0</b></div>
+              <div><span>UI tabular:</span><b id="pt-t-xls">0</b></div>
+            </div>
+          </div>
+          <div class="score sig" id="c-s">
+            <div class="score-head">
+              <div class="score-name">Sigma Computing <span class="tagwin">Recomendado</span></div>
+              <div class="score-num" id="n-s">0.0</div>
+            </div>
+            <div class="track"><div class="bar" id="b-s" style="width:0%"></div></div>
+            <div class="brk">
+              <div><span>Zero-Copy:</span><b id="pt-s-zc">0</b></div>
+              <div><span>Tiempo real:</span><b id="pt-s-rt">0</b></div>
+              <div><span>Visualización:</span><b id="pt-s-viz">0</b></div>
+              <div><span>CRM / IA:</span><b id="pt-s-crm">0</b></div>
+              <div><span>UI tabular:</span><b id="pt-s-xls">0</b></div>
+            </div>
+          </div>
+        </div>
+        <div class="verdict">
+          <div class="verdict-t" id="v-title">Recomendación para Clip</div>
+          <div class="verdict-x" id="v-text">—</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 2: TCO ===================== -->
+  <section id="t-tco" class="panel">
+    <div class="grid-2">
+      <div class="card">
+        <div class="eyebrow">Volumetría</div>
+        <div class="card-title">Parámetros de almacenamiento &amp; cómputo</div>
+        <div class="card-sub">Estima el costo oculto de replicar datos transaccionales, de fraude y adquirencia. Reemplaza con cifras reales de Clip.</div>
+
+        <div class="control">
+          <div class="control-head"><span class="control-label">Datos analíticos en Databricks</span><span class="control-val" id="v-tb">50 TB</span></div>
+          <div class="control-desc">Transaccionalidad de comercio, adquirencia, logs de fraude y saldos históricos.</div>
+          <input type="range" id="s-tb" min="5" max="300" step="5" value="50" oninput="tco()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Costo de storage cloud + egress</span><span class="control-val" id="v-ctb">$280</span></div>
+          <div class="control-desc">Costo anualizado por TB de almacenamiento secundario, snapshots y transferencia de red.</div>
+          <input type="range" id="s-ctb" min="100" max="600" step="20" value="280" oninput="tco()">
+        </div>
+        <div class="control">
+          <div class="control-head"><span class="control-label">Consultas exploratorias ad-hoc</span><span class="control-val" id="v-q">50,000</span></div>
+          <div class="control-desc">En motores de live SQL puro, cada filtro o celda recalculada dispara cómputo facturable en el almacén.</div>
+          <input type="range" id="s-q" min="10000" max="250000" step="10000" value="50000" oninput="tco()">
+        </div>
+
+        <div class="note">Sustituye a la hoja de cálculo: modelo paramétrico editable, sin Excel. Cifras ilustrativas, ajustables a la realidad de Clip.</div>
+      </div>
+
+      <div class="card">
+        <div class="eyebrow">Impacto financiero</div>
+        <div class="card-title">TCO anual — replicación vs. Zero-Copy</div>
+        <div class="card-sub">Costos que el esquema de replicación / ETL incurre y que la arquitectura Zero-Copy elimina.</div>
+        <table>
+          <thead><tr><th>Concepto de infraestructura</th><th>Tableau + Zero-Copy</th><th>Sigma + Replicación / ETL</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><b>Almacenamiento duplicado</b><br><small style="color:var(--slate)">Copia de tablas de Databricks a silos / cubos BI</small></td>
+              <td class="cell-good">$0<br><small>Zero-Copy vía Delta / Iceberg</small></td>
+              <td class="cell-warn" id="o-store">$14,000<br><small>Replicación requerida</small></td>
+            </tr>
+            <tr>
+              <td><b>Pipelines ETL &amp; conectores</b><br><small style="color:var(--slate)">Ingeniería de sincronización y data drift</small></td>
+              <td class="cell-good">$0<br><small>Federación en vivo</small></td>
+              <td class="cell-warn" id="o-etl">$18,000<br><small>Soporte ETL &amp; drift</small></td>
+            </tr>
+            <tr>
+              <td><b>Impuesto de cómputo</b><br><small style="color:var(--slate)">Re-ejecución continua de live queries sobre el almacén</small></td>
+              <td class="cell-good">Optimizado<br><small>Motor Hyper / extractos</small></td>
+              <td class="cell-warn" id="o-cmp">$12,000<br><small>Consumo continuo de DBU</small></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="save-box">
+          <div>
+            <div class="lbl">Ahorro estimado con Zero-Copy</div>
+            <div class="sub">Elimina storage secundario, pipelines y cómputo sobre-utilizado.</div>
+          </div>
+          <div style="text-align:right">
+            <div class="save-val" id="o-save">$44,000 <span class="yr">/ año</span></div>
+          </div>
+        </div>
+        <div class="save-3y">Proyección a 3 años: <b id="o-save-3y">$132,000</b> evitados</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 3: MATRIZ ===================== -->
+  <section id="t-mtx" class="panel">
+    <div class="card">
+      <div class="eyebrow">Análisis técnico</div>
+      <div class="card-title">Matriz arquitectónica para Clip</div>
+      <div class="card-sub">Comparación entre Salesforce/Tableau (Data Cloud) y Sigma en un entorno Databricks + Fintech.</div>
+      <div style="overflow-x:auto">
+        <table class="matrix">
+          <thead><tr><th style="width:23%">Dimensión</th><th style="width:39%">Salesforce + Tableau (Data Cloud)</th><th style="width:38%">Sigma Computing</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="dim">Integración Databricks &amp; Zero-Copy<small>Movimiento del dato</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Zero-Copy nativo (Iceberg / Delta Sharing)</b><br>Data Cloud y Tableau leen los datos en Databricks en tiempo real, sin mover ni duplicar una sola fila. Resuelve latencia y costo de almacenamiento.</td>
+              <td><span class="ico no">✕</span><b>Dependencia de Live SQL / conexión exclusiva</b><br>Conecta por JDBC/ODBC al almacén; en consultas pesadas o multi-fuente suele materializar o extraer datos intermedios para sostener el performance.</td>
+            </tr>
+            <tr>
+              <td class="dim">Gobernanza &amp; seguridad (PCI / Fintech)<small>Cumplimiento</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Centralizada en Unity Catalog</b><br>Permisos de fila/columna y enmascaramiento heredados de Unity Catalog y del modelo de seguridad de Salesforce; cumplimiento regulatorio en pagos.</td>
+              <td><span class="ico mid">!</span><b>Gobernanza de capa visual</b><br>Administra permisos a nivel de visualización, pero la proliferación de hojas estilo Excel dificulta auditar el linaje en entornos financieros estrictos.</td>
+            </tr>
+            <tr>
+              <td class="dim">Conectividad híbrida &amp; multi-fuente<small>Cobertura de orígenes</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Universal</b><br>Cruza transacciones de Databricks, datos on-premise de adquirencia, APIs e historial de CRM en un mismo lienzo.</td>
+              <td><span class="ico no">✕</span><b>Enfocado a warehouses cloud</b><br>Optimizado para almacenes nativos (Databricks, Snowflake, BigQuery); limita entornos híbridos o multi-fuente.</td>
+            </tr>
+            <tr>
+              <td class="dim">Accionabilidad en flujos CRM<small>Operación</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Nativa 360° (Salesforce + Agentforce)</b><br>El insight se incrusta en las vistas de agentes de soporte, riesgo y ventas, y dispara alertas y flujos automáticos en Salesforce.</td>
+              <td><span class="ico no">✕</span><b>Aislada del CRM</b><br>Opera como portal analítico externo; requiere iframes o APIs personalizadas para vivir donde trabaja el equipo operativo.</td>
+            </tr>
+            <tr>
+              <td class="dim">Profundidad de dashboards directivos<small>Visualización</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Estándar global en visualización</b><br>Flexibilidad para reportes C-Level, mapas de adquirencia, evolución de fraude y tableros interactivos de alta sofisticación.</td>
+              <td><span class="ico no">✕</span><b>Centrado en hoja de cálculo</b><br>Excelente para tabular y pivotar rápido; limitado para presentaciones ejecutivas de alto impacto o vistas no lineales.</td>
+            </tr>
+            <tr>
+              <td class="dim">TCO &amp; predictibilidad<small>Costo</small></td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Costo predecible sin impuesto de replicación</b><br>Storage = $0 extra en silos BI y motor Hyper para optimización: el costo en nube es estable y predecible.</td>
+              <td><span class="ico mid">!</span><b>Riesgo de inflación de cómputo</b><br>Las live queries intensivas desde la hoja de cálculo pueden disparar los créditos de cómputo en Databricks conforme crece el uso concurrente.</td>
+            </tr>
+            <tr>
+              <td class="dim">Interfaz para analistas de negocio<small>Adopción tabular</small></td>
+              <td class="cell-warn"><span class="ico mid">≈</span><b>Web authoring + Ask Data</b><br>Curva corta con drag &amp; drop y lenguaje natural, aunque menos "hoja de cálculo pura" que Sigma.</td>
+              <td class="cell-good"><span class="ico ok">✓</span><b>Ventaja de Sigma</b><br>Interfaz estilo Excel muy familiar para exploración tabular ad-hoc de usuarios no técnicos. Su punto más fuerte.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">La única dimensión donde Sigma lidera es la interfaz tabular tipo Excel. En arquitectura, gobernanza, ecosistema y TCO, el stack Salesforce + Tableau domina para el caso de Clip.</div>
+    </div>
+  </section>
+
+  <!-- ===================== TAB 4: ZERO-COPY ===================== -->
+  <section id="t-zc" class="panel">
+    <div class="card">
+      <div class="eyebrow">Patrón de integración</div>
+      <div class="card-title">Sincronía en vivo: capa a la medida vs. Zero-Copy</div>
+      <p class="zc-lead" style="margin-top:14px">La pregunta clave no es solo el precio de la licencia, sino <b>cómo se mueve el dato</b> para que un cambio en Salesforce se vea en el tablero. Con <b>Sigma + Databricks</b>, lograr sincronía en vivo obliga a construir una capa de integración a la medida (request-reply, microservicio o monolito) que sincronice Salesforce → Databricks. Con <b>Salesforce + Tableau</b>, el CRM, Data 360 y Tableau comparten el mismo dato espejado desde Databricks, sin copiarlo ni construir plomería adicional.</p>
+
+      <div class="diagram">
+        <div class="diag-card bad-border">
+          <div class="diag-title bad">Sigma + Databricks · sincronía en vivo</div>
+          <div class="diag-note">Para que un cambio hecho en Salesforce se refleje <b>en tiempo real</b> en Sigma, el dato debe pasar por una <b>capa de integración a la medida</b> que lo lleve hasta Databricks.</div>
+          <svg viewBox="0 0 360 210" width="100%" height="186" role="img" aria-label="Diagrama Sigma: un cambio en Salesforce requiere una capa request-reply o un microservicio/monolito para llegar a Databricks y mostrarse en Sigma">
+            <defs><style>.lblr{font:600 10px system-ui;fill:#5A6472}.cylr{fill:#fff;stroke:#E5484D;stroke-width:1.6}.capr{fill:#FDECEC;stroke:#E5484D;stroke-width:1.6}.boxr{fill:#fff;stroke:#E5484D;stroke-width:1.6}.mw{fill:#FEF0EE;stroke:#E5484D;stroke-width:1.4;stroke-dasharray:5 4}.arwr{stroke:#E5484D;stroke-width:1.9;fill:none;marker-end:url(#arr)}</style>
+              <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill="#E5484D"/></marker></defs>
+
+            <!-- Título del ciclo -->
+            <text x="180" y="18" text-anchor="middle" font-size="8.5" font-weight="800" fill="#C4363B" letter-spacing=".03em">CICLO COMPLETO · IDA Y VUELTA</text>
+
+            <!-- Salesforce -->
+            <rect class="boxr" x="12" y="64" width="80" height="44" rx="8"/>
+            <text x="52" y="84" text-anchor="middle" font-size="10.5" font-weight="800" fill="#14171C">Salesforce</text>
+            <text class="lblr" x="52" y="98" text-anchor="middle">CRM</text>
+
+            <!-- Capa intermedia a la medida -->
+            <rect class="mw" x="124" y="56" width="112" height="60" rx="9"/>
+            <text x="180" y="76" text-anchor="middle" font-size="9.5" font-weight="800" fill="#C4363B">Capa a la medida</text>
+            <text class="lblr" x="180" y="92" text-anchor="middle">request-reply /</text>
+            <text class="lblr" x="180" y="105" text-anchor="middle">microservicio · monolito</text>
+
+            <!-- Databricks -->
+            <text class="lblr" x="306" y="44" text-anchor="middle">Databricks</text>
+            <ellipse class="capr" cx="306" cy="64" rx="26" ry="8"/><path class="cylr" d="M280,64 v36 a26,8 0 0 0 52,0 v-36"/><ellipse class="capr" cx="306" cy="100" rx="26" ry="8"/>
+
+            <!-- Sigma -->
+            <rect class="boxr" x="258" y="152" width="92" height="44" rx="8"/>
+            <text x="304" y="172" text-anchor="middle" font-size="10.5" font-weight="800" fill="#14171C">Sigma</text>
+            <text class="lblr" x="304" y="186" text-anchor="middle">muestra el dato</text>
+
+            <!-- Flechas: SF <-> capa <-> Databricks (doble sentido); luego baja a Sigma -->
+            <path class="arwr" marker-start="url(#arr)" d="M94,86 L122,86"/>
+            <path class="arwr" marker-start="url(#arr)" d="M238,84 C256,84 266,82 278,80"/>
+            <path class="arwr" d="M306,104 L306,150"/>
+
+            <!-- Etiqueta de latencia -->
+            <rect x="36" y="150" width="186" height="24" rx="12" fill="#FDECEC" stroke="#E5484D" stroke-width="1.2"/>
+            <circle cx="50" cy="162" r="6" fill="none" stroke="#C4363B" stroke-width="1.3"/><path d="M50,159 v3 l2,2" fill="none" stroke="#C4363B" stroke-width="1.3" stroke-linecap="round"/>
+            <text x="140" y="166" text-anchor="middle" font-size="9.5" font-weight="800" fill="#C4363B">latencia: minutos – horas</text>
+          </svg>
+          <ol class="zc-steps zc-red">
+            <li><b>1 · Cambio —</b> un registro se modifica en Salesforce (CRM).</li>
+            <li><b>2 · Integración —</b> para propagarlo a Databricks en vivo hace falta código a la medida: patrón <b>request-reply</b> (un <b>ciclo completo de ida y vuelta</b> a ambos lados de la capa), o un <b>microservicio / monolito</b> que sincronice ambos sistemas.</li>
+            <li><b>3 · Visualización —</b> solo entonces Sigma consulta Databricks y muestra el dato, sujeto a la latencia y al mantenimiento de esa capa.</li>
+          </ol>
+          <div class="cost-tags">
+            <span class="ctag red">Integración a la medida</span>
+            <span class="ctag red">Latencia de sync</span>
+            <span class="ctag red">Mantenimiento continuo</span>
+          </div>
+        </div>
+
+        <div class="diag-card good-border">
+          <div class="diag-title good">Zero-Copy (Salesforce + Databricks)</div>
+          <div class="diag-note"><b>SF CRM, Data 360 (Data Cloud) y Tableau son el mismo ecosistema Salesforce</b>: espejan las tablas de Databricks y las <b>leen en vivo, sin copiar</b> una sola fila.</div>
+          <svg viewBox="0 0 360 210" width="100%" height="186" role="img" aria-label="Diagrama Zero-Copy: Databricks es la única copia; Data Cloud y Tableau espejan y leen los datos sin copiarlos">
+            <defs><style>.lbl2{font:600 10px system-ui;fill:#5A6472}.cyl2{fill:#fff;stroke:#17B26A;stroke-width:1.6}.cap2{fill:#EAF8F1;stroke:#17B26A;stroke-width:1.6}.box{fill:#fff;stroke:#1F8FD6;stroke-width:1.6}.mir{fill:#fff;stroke:#1F8FD6;stroke-width:1.2;opacity:.35}.arw2{stroke:#17B26A;stroke-width:1.9;fill:none;marker-end:url(#ar2)}</style>
+              <marker id="ar2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#17B26A"/></marker></defs>
+
+            <!-- Databricks: única copia física -->
+            <ellipse class="cap2" cx="54" cy="60" rx="30" ry="10"/><path class="cyl2" d="M24,60 v52 a30,10 0 0 0 60,0 v-52"/><ellipse class="cap2" cx="54" cy="112" rx="30" ry="10"/>
+            <text x="54" y="132" text-anchor="middle" font-size="10.5" font-weight="800" fill="#14171C">Databricks</text>
+            <text class="lbl2" x="54" y="146" text-anchor="middle">única copia física</text>
+
+            <!-- Plano espejo Zero-Copy -->
+            <rect x="144" y="44" width="12" height="128" fill="#17B26A" opacity=".08"/>
+            <line x1="150" y1="44" x2="150" y2="172" stroke="#17B26A" stroke-width="1.6" stroke-dasharray="4 4"/>
+            <text x="150" y="34" text-anchor="middle" font-size="9" font-weight="800" fill="#17B26A">PLANO ESPEJO</text>
+            <text x="150" y="186" text-anchor="middle" font-size="8.5" font-weight="700" fill="#17B26A">Delta Sharing / Iceberg</text>
+
+            <!-- Bucket único: SF CRM + Data 360 + Tableau son el mismo ecosistema -->
+            <rect x="192" y="46" width="160" height="128" rx="12" fill="#F2F8FD" stroke="#1F8FD6" stroke-width="1.8"/>
+            <text x="272" y="62" text-anchor="middle" font-size="9" font-weight="800" fill="#1F8FD6" letter-spacing=".03em">MISMO BUCKET · SALESFORCE</text>
+            <rect x="204" y="72" width="136" height="28" rx="7" fill="#EAF4FB" stroke="#1F8FD6" stroke-width="1.2"/>
+            <text x="272" y="90" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14171C">SF CRM</text>
+            <rect x="204" y="106" width="136" height="28" rx="7" fill="#EAF4FB" stroke="#1F8FD6" stroke-width="1.2"/>
+            <text x="272" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#14171C">Data 360 (Data Cloud)</text>
+            <rect x="204" y="140" width="136" height="28" rx="7" fill="#EAF4FB" stroke="#1F8FD6" stroke-width="1.2"/>
+            <text x="272" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="#14171C">Tableau</text>
+
+            <!-- Flecha: espeja y lee en vivo, sin copiar -->
+            <text x="116" y="70" text-anchor="middle" font-size="8.5" font-weight="700" fill="#17B26A">espeja · lee en vivo</text>
+            <path class="arw2" d="M88,80 C120,86 135,88 190,92"/>
+
+            <!-- Sello 0 copias sobre el plano espejo -->
+            <rect x="104" y="104" width="84" height="20" rx="10" fill="#17B26A"/>
+            <text x="146" y="118" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">0 bytes copiados</text>
+
+            <!-- Etiqueta de latencia -->
+            <rect x="34" y="158" width="110" height="24" rx="12" fill="#EAF8F1" stroke="#17B26A" stroke-width="1.2"/>
+            <circle cx="50" cy="170" r="6" fill="none" stroke="#0E7A4B" stroke-width="1.3"/><path d="M50,167 v3 l2,2" fill="none" stroke="#0E7A4B" stroke-width="1.3" stroke-linecap="round"/>
+            <text x="94" y="174" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0E7A4B">tiempo real</text>
+          </svg>
+          <ol class="zc-steps">
+            <li><b>1 · Origen —</b> el dato transaccional vive solo en Databricks (Delta Lake). Nadie lo mueve.</li>
+            <li><b>2 · Espejo —</b> Data 360 publica una referencia Zero-Copy vía Delta Sharing / Iceberg: refleja las tablas sin almacenar ni duplicar filas.</li>
+            <li><b>3 · Mismo bucket —</b> SF CRM, Data 360 y Tableau comparten el dato espejado dentro del ecosistema Salesforce, en vivo, con 0 copias y 0 pipelines.</li>
+          </ol>
+          <div class="legend"><b>Sin API de por medio:</b> aunque <b>NO</b> existiera Data 360, Tableau se alimenta directamente de la información del CRM sin necesidad de una API — SF CRM y Tableau viven en el mismo bucket de Salesforce.</div>
+          <div class="cost-tags">
+            <span class="ctag grn">Storage $0 extra</span>
+            <span class="ctag grn">Sin pipelines</span>
+            <span class="ctag grn">Tiempo real</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="points">
+        <div class="point"><h4><span class="kbadge">1</span>Cero replicación</h4><p>Ni una fila de información transaccional se copia, duplica o mueve por pipelines ETL de Databricks a Data Cloud / Tableau. El dato permanece en Delta Lake.</p></div>
+        <div class="point"><h4><span class="kbadge">2</span>Storage = $0 adicional</h4><p>Solo se paga el almacenamiento original que ya existe en Databricks. Se elimina el "storage tax" de guardar los mismos petabytes dos veces.</p></div>
+        <div class="point"><h4><span class="kbadge">3</span>Ahorro en ingeniería</h4><p>Desaparecen el mantenimiento de flujos ETL, los servidores de extracción y las roturas de datos entre ingeniería y analítica.</p></div>
+        <div class="point"><h4><span class="kbadge">4</span>Seguridad centralizada</h4><p>Accesos y permisos se gobiernan en un solo lugar —Unity Catalog— evitando fugas o exposiciones en bases intermedias.</p></div>
+      </div>
+      <div class="note">El "impuesto oculto" del cómputo: con herramientas de live query puro, cada filtro o pivote dispara SQL pesado al almacén y hace crecer la factura mensual de cómputo de forma poco predecible. Zero-Copy + motor optimizado contiene ese gasto.</div>
+    </div>
+  </section>
+
+  <div class="footer">
+    Herramienta consultiva de arquitectura de datos · <b>Clip</b> — Datos &amp; Infraestructura · 2026 · Cifras de TCO ilustrativas y editables
+  </div>
+</div>
+
+<script>
+  function go(id, btn){
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(id).classList.add('active');
+  }
+
+  /* ---------- Simulador ---------- */
+  const rate = {
+    t: { zc:9.8, rt:9.5, viz:9.9, crm:9.8, xls:6.5 },
+    s: { zc:6.0, rt:5.5, viz:6.8, crm:5.0, xls:9.5 }
+  };
+  const $ = id => document.getElementById(id);
+
+  function scores(){
+    let wZ=+$('s-zc').value, wR=+$('s-rt').value, wV=+$('s-viz').value, wC=+$('s-crm').value, wX=+$('s-xls').value;
+    let tot=wZ+wR+wV+wC+wX || 1;
+    const nZ=wZ/tot, nR=wR/tot, nV=wV/tot, nC=wC/tot, nX=wX/tot;
+    $('v-zc').textContent=Math.round(nZ*100)+'%';
+    $('v-rt').textContent=Math.round(nR*100)+'%';
+    $('v-viz').textContent=Math.round(nV*100)+'%';
+    $('v-crm').textContent=Math.round(nC*100)+'%';
+    $('v-xls').textContent=Math.round(nX*100)+'%';
+
+    function calc(k){
+      const z=rate[k].zc*10*nZ, r=rate[k].rt*10*nR, v=rate[k].viz*10*nV, c=rate[k].crm*10*nC, x=rate[k].xls*10*nX;
+      return {tot:z+r+v+c+x, z,r,v,c,x};
+    }
+    const T=calc('t'), S=calc('s');
+    render('t',T); render('s',S);
+
+    const cT=$('c-t'), cS=$('c-s');
+    if(T.tot>=S.tot){
+      cT.classList.add('win'); cS.classList.remove('win');
+      $('v-title').textContent='Recomendación: Salesforce + Tableau';
+      $('v-text').textContent=`Con ${T.tot.toFixed(1)} vs ${S.tot.toFixed(1)} puntos, Salesforce + Tableau domina este escenario. La integración Zero-Copy con Databricks elimina la duplicación de datos y sostiene baja latencia, mientras el motor visual y la conexión con el CRM cubren los requisitos críticos de Clip.`;
+    }else{
+      cS.classList.add('win'); cT.classList.remove('win');
+      $('v-title').textContent='Recomendación: Sigma Computing';
+      $('v-text').textContent=`Con ${S.tot.toFixed(1)} vs ${T.tot.toFixed(1)} puntos, Sigma solo lidera por la altísima prioridad asignada a la interfaz tipo hoja de cálculo, sacrificando gobernanza Zero-Copy y capacidades ejecutivas en el CRM.`;
+    }
+  }
+  function render(k,o){
+    $('n-'+k).textContent=o.tot.toFixed(1);
+    $('b-'+k).style.width=Math.min(o.tot,100)+'%';
+    $('pt-'+k+'-zc').textContent=o.z.toFixed(1);
+    $('pt-'+k+'-rt').textContent=o.r.toFixed(1);
+    $('pt-'+k+'-viz').textContent=o.v.toFixed(1);
+    $('pt-'+k+'-crm').textContent=o.c.toFixed(1);
+    $('pt-'+k+'-xls').textContent=o.x.toFixed(1);
+  }
+  function resetSliders(){ $('s-zc').value=30; $('s-rt').value=25; $('s-viz').value=20; $('s-crm').value=15; $('s-xls').value=10; scores(); }
+
+  /* ---------- TCO ---------- */
+  const fmt = n => '$'+Math.round(n).toLocaleString('en-US');
+  function tco(){
+    let tb=+$('s-tb').value, c=+$('s-ctb').value, q=+$('s-q').value;
+    $('v-tb').textContent=tb+' TB';
+    $('v-ctb').textContent='$'+c;
+    $('v-q').textContent=q.toLocaleString('en-US');
+    const storage=tb*c;
+    const etl=12000+tb*120;
+    const compute=(q/10000)*2400;
+    const total=storage+etl+compute;
+    $('o-store').innerHTML=fmt(storage)+'<br><small>Replicación requerida</small>';
+    $('o-etl').innerHTML=fmt(etl)+'<br><small>Soporte ETL &amp; drift</small>';
+    $('o-cmp').innerHTML=fmt(compute)+'<br><small>Consumo continuo de DBU</small>';
+    $('o-save').innerHTML=fmt(total)+' <span class="yr">/ año</span>';
+    $('o-save-3y').textContent=fmt(total*3);
+  }
+
+  scores(); tco();
+</script>
+</body>
+</html>
